@@ -125,7 +125,7 @@ func (up *Updater) validate(ctx context.Context, rel *Release, data []byte) erro
 
 	validationName := rel.AssetName
 
-	for _, va := range rel.ValidationChain {
+	for step, va := range rel.ValidationChain {
 		validationData, err := up.download(ctx, rel, va.ValidationAssetID)
 		if err != nil {
 			return fmt.Errorf("failed reading validation data %q: %w", va.ValidationAssetName, err)
@@ -133,6 +133,10 @@ func (up *Updater) validate(ctx context.Context, rel *Release, data []byte) erro
 
 		if err = up.validator.Validate(validationName, data, validationData); err != nil {
 			return fmt.Errorf("failed validating asset content %q: %w", validationName, err)
+		}
+
+		if step == 0 && up.validator.GetValidationAssetName(rel.AssetName) == rel.AssetName {
+			return fmt.Errorf("failed validating asset content %q: %w", rel.AssetName, ErrReleaseAssetNotValidated)
 		}
 
 		// Select what next to validate

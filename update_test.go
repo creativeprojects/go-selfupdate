@@ -490,3 +490,59 @@ func assertNewVersion(t *testing.T, filename string) {
 
 	assert.Equal(t, []byte("new version!\n"), bytes)
 }
+
+// A skip rule ("*.asc", "*.sig") must never exempt the release asset itself from validation
+func TestUpdateToRefusesReleaseAssetMatchingSkipRule(t *testing.T) {
+	_, keyRing := mockPGPSourceRepository(t)
+	payload := []byte("unverified payload")
+
+	testCases := []struct {
+		name    string
+		asset   *GitHubAsset
+		filters []string
+	}{
+		{
+			// the release listing is not authenticated: name and download URL can differ
+			name:  "AssetSelectedByURL",
+			asset: &GitHubAsset{id: 1, name: "update.asc", url: "https://example.com/new_version_linux_amd64"},
+		},
+		{
+			name:    "AssetSelectedByFilter",
+			asset:   &GitHubAsset{id: 1, name: "new_version_linux_amd64.asc", url: "new_version_linux_amd64.asc"},
+			filters: []string{"new_version_linux_amd64"},
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			source := NewMockSource(
+				[]SourceRelease{
+					&GitHubRelease{
+						name:    "v1.1.0",
+						tagName: "v1.1.0",
+						assets:  []SourceAsset{testCase.asset},
+					},
+				},
+				map[int64][]byte{1: payload},
+			)
+			updater, err := NewUpdater(Config{
+				Source:    source,
+				Validator: NewChecksumWithPGPValidator("checksums.txt", keyRing),
+				Filters:   testCase.filters,
+				OS:        "linux",
+				Arch:      "amd64",
+			})
+			require.NoError(t, err)
+
+			tempFile := createEmptyFile(t, "new_version")
+
+			release, err := updater.UpdateCommand(context.Background(), tempFile, "1.0.0", testGithubRepository)
+			assert.ErrorIs(t, err, ErrReleaseAssetNotValidated)
+			assert.Nil(t, release)
+
+			content, err := os.ReadFile(tempFile)
+			require.NoError(t, err)
+			assert.Empty(t, content, "the unvalidated asset must not be installed")
+		})
+	}
+}

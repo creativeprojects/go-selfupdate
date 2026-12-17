@@ -13,6 +13,7 @@ var (
 	ErrAssetNotFound               = errors.New("asset not found")
 	ErrValidationAssetNotFound     = errors.New("validation file not found")
 	ErrValidatorNotFound           = errors.New("file did not match a configured validator")
+	ErrReleaseAssetNotValidated    = errors.New("release asset is excluded from validation")
 	ErrIncorrectChecksumFile       = errors.New("incorrect checksum file format")
 	ErrChecksumValidationFailed    = errors.New("sha256 validation failed")
 	ErrHashNotFound                = errors.New("hash not found in checksum file")
