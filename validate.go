@@ -80,6 +80,10 @@ func (m *PatternValidator) Add(glob string, validator Validator) *PatternValidat
 }
 
 // SkipValidation skips validation for the given glob pattern.
+//
+// A skip rule only ends the validation chain on a validation asset (e.g. a signature file).
+// It never exempts the release asset itself: Updater.UpdateTo fails with
+// ErrReleaseAssetNotValidated when the name of the release asset matches a skip rule.
 func (m *PatternValidator) SkipValidation(glob string) *PatternValidator {
 	_ = m.Add(glob, nil)
 	// move skip rule to the beginning of the list to ensure it is matched
